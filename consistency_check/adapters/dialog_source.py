@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from ..extract import enrich_record, record_from_text
+from ..extract import enrich_record, is_hypothesis_text, record_from_text
 from ..models import AlignKey, Record
 
 
@@ -40,6 +40,11 @@ def _parse(payload: Any) -> list[Record]:
         role = str(item.get('role') or item.get('speaker') or '').strip().lower()
         # 对话快照必须明确标出用户发言；角色缺失时宁可不用，也不猜。
         if role not in {'user', '用户', 'human', '客户'}:
+            continue
+        raw_text = str(item.get('text') or item.get('content') or item.get('summary')
+                       or item.get('quote') or '').strip()
+        if is_hypothesis_text(raw_text):
+            # 玩笑、假设、角色扮演不是用户登记的事实，不能当跨源证据。
             continue
         record = record_from_text(item, source='dialog', prefix='dialog', index=index)
         if record is None:

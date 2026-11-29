@@ -18,7 +18,7 @@ from .extract import enrich_record
 from .models import Record
 
 ENGINE_NAME = 'consistency-check'
-ENGINE_VERSION = '0.1.2'
+ENGINE_VERSION = '0.1.3'
 
 
 class ConsistencyEngine:

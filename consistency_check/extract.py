@@ -23,6 +23,35 @@ class Inferred:
 
 
 _NEG = r'(不|没|没有|别|勿)'
+# 只认句首或标点后出现的假设/扮演提示。``如果/若/要是`` 只在句首算，
+# 避免把「花生过敏，如果在外吃饭」这类带条件的真实事实整句丢掉。
+_HYPOTHESIS_START = re.compile(
+    r'^(?:假设|假如|假使|要是|如果|若|就当|假装|设想|想象|'
+    r'开个玩笑|讲个笑话|角色扮演|扮演|剧本|故事里|设定在|设定为|模拟|梦到|幻想)'
+)
+_HYPOTHESIS_AFTER_PUNCT = re.compile(
+    r'[，,。；;]\s*(?:假设|假如|假使|就当|假装|设想|想象|'
+    r'开个玩笑|讲个笑话|角色扮演|扮演|剧本|故事里|设定在|设定为|模拟|梦到|幻想)'
+)
+_HYPOTHESIS_ANY = re.compile(
+    r'角色扮演|role[\s-]?play|in character|hypothetical|what if|pretend|fiction'
+)
+_HYPOTHESIS_EN_START = re.compile(
+    r'^(?:suppose|supposing|what if|if i were|imagine|pretend|role[\s-]?play|in character)'
+)
+
+
+def is_hypothesis_text(text: str) -> bool:
+    """保守识别假设/角色扮演/玩笑句；命中就不参与事实比对。"""
+    clean = normalize_text(text)
+    if not clean:
+        return False
+    return bool(_HYPOTHESIS_START.search(clean)
+                or _HYPOTHESIS_AFTER_PUNCT.search(clean)
+                or _HYPOTHESIS_ANY.search(clean)
+                or _HYPOTHESIS_EN_START.search(clean))
+
+
 _ZH_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'^我叫(?P<v>[^，,。！？!?]{1,40})'), 'identity'),
     (re.compile(r'^我的名字(?:是|叫)(?P<v>[^，,。！？!?]{1,40})'), 'identity'),
@@ -33,7 +62,7 @@ _ZH_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'^我' + _NEG + r'?喜欢(?P<v>[^，,。！？!?]{1,60})'), 'preference'),
     (re.compile(r'^' + _NEG + r'?喜欢(?P<v>[^，,。！？!?]{1,60})'), 'preference'),
     (re.compile(r'^我的(?P<p>[^，,。！？!?]{1,30}?)(?:是|在)(?P<v>[^，,。！？!?]{1,60})'), 'attribute'),
-    (re.compile(r'^(?P<s>[^，,。！？!?]{1,30}?)(?:放|搁|藏)?在(?P<v>[^，,。！？!?]{1,60})(?:里|中|上|下|内|边)?$'), 'location'),
+    (re.compile(r'^(?P<s>[^，,。！？!?]{1,30}?)(?:放在|搁在|藏在|摆在|挂在|塞[进到去]|收在|存放在|锁在)(?P<v>[^，,。！？!?]{1,60})(?:里|中|上|下|内|边)?$'), 'location'),
 )
 _EN_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'^my name is (?P<v>.+)$', re.IGNORECASE), 'identity'),
@@ -108,6 +137,10 @@ def infer_fields(text: str, *, kind_hint: str = '') -> Inferred | None:
 
 def enrich_record(record: Record) -> Record:
     """补齐缺失字段，保留调用方已经给出的结构化值。"""
+    if is_hypothesis_text(record.text):
+        # 开玩笑、假设、角色扮演里的句子不能进事实对齐；保留原记录但不参与比较。
+        record.kind = 'hypothesis'
+        return record
     inferred = infer_fields(record.text, kind_hint=record.kind)
     if inferred is None:
         return record

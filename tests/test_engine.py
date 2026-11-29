@@ -7,6 +7,7 @@ from consistency_check.adapters.dialog_source import DialogSnapshotSource
 from consistency_check.adapters.temporal_source import TemporalSource
 from consistency_check.cli import main as cli_main
 from consistency_check.engine import ConsistencyEngine
+from consistency_check.extract import is_hypothesis_text
 from consistency_check.models import Record, records_from_payload
 from consistency_check.render import render_markdown
 
@@ -17,8 +18,8 @@ def make_engine(payload, **kwargs):
 
 def test_self_conflict_reports_suspected_pair():
     report = make_engine([
-        {'id': 'm1', 'text': '钥匙在蓝抽屉', 'ts': 1},
-        {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2},
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉', 'ts': 1},
+        {'id': 'm2', 'text': '钥匙放在黑抽屉', 'ts': 2},
     ]).run()
     assert report['summary']['candidate_pairs'] == 1
     candidate = report['candidates'][0]
@@ -34,7 +35,7 @@ def test_self_conflict_reports_suspected_pair():
 
 def test_no_reference_no_conflict():
     report = make_engine([
-        {'id': 'm1', 'text': '钥匙在蓝抽屉'},
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉'},
     ]).run()
     assert report['summary']['candidate_pairs'] == 0
     assert report['candidates'] == []
@@ -43,8 +44,8 @@ def test_no_reference_no_conflict():
 
 def test_supersedes_suppresses_conflict():
     report = make_engine([
-        {'id': 'm1', 'text': '钥匙在蓝抽屉', 'ts': 1, 'supersedes': []},
-        {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2, 'supersedes': ['m1']},
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉', 'ts': 1, 'supersedes': []},
+        {'id': 'm2', 'text': '钥匙放在黑抽屉', 'ts': 2, 'supersedes': ['m1']},
     ]).run()
     assert report['summary']['candidate_pairs'] == 0
 
@@ -136,8 +137,8 @@ def test_broken_source_does_not_break_engine():
 
     report = ConsistencyEngine(
         records_from_payload([
-            {'id': 'm1', 'text': '钥匙在蓝抽屉', 'ts': 1},
-            {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2},
+            {'id': 'm1', 'text': '钥匙放在蓝抽屉', 'ts': 1},
+            {'id': 'm2', 'text': '钥匙放在黑抽屉', 'ts': 2},
         ]),
         [BadSource()],
     ).run()
@@ -199,16 +200,92 @@ def test_cli_reports_write_failure(tmp_path: Path, capsys):
 
 def test_existing_cross_refs_and_resolved_status_are_preserved():
     report = make_engine([
-        {'id': 'm1', 'text': '钥匙在蓝抽屉', 'cross_refs': [
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉', 'cross_refs': [
             {'source': 'dialog', 'id': 'turn_9'},
         ]},
-        {'id': 'm2', 'text': '钥匙在黑抽屉',
+        {'id': 'm2', 'text': '钥匙放在黑抽屉',
          'conflict_status': 'resolved', 'supersedes': ['m1']},
     ]).run()
     record = next(item for item in report['records'] if item['id'] == 'm1')
     assert {'source': 'dialog', 'id': 'turn_9'} in record['cross_refs']
     resolved = next(item for item in report['records'] if item['id'] == 'm2')
     assert resolved['conflict_status'] == 'resolved'
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_bare_zai_clause_is_not_a_location():
+    report = make_engine([
+        {'id': 'm1', 'text': '我在家学习 Python'},
+        {'id': 'm2', 'text': '我在家写论文'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_location_requires_a_placement_verb():
+    report = make_engine([
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉'},
+        {'id': 'm2', 'text': '钥匙放在黑抽屉'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 1
+
+
+def test_other_verbs_are_not_mistaken_for_location():
+    report = make_engine([
+        {'id': 'm1', 'text': '我挂电话'},
+        {'id': 'm2', 'text': '我收邮件'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_preference_different_objects_are_not_conflict():
+    report = make_engine([
+        {'id': 'm1', 'text': '我喜欢喝咖啡'},
+        {'id': 'm2', 'text': '我不喜欢喝茶'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_preference_same_object_opposite_polarity_is_conflict():
+    report = make_engine([
+        {'id': 'm1', 'text': '我喜欢喝咖啡'},
+        {'id': 'm2', 'text': '我不喜欢喝咖啡'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 1
+    assert report['candidates'][0]['relation'] == 'preference_polarity'
+
+
+def test_hypothesis_and_roleplay_are_not_evidence():
+    report = ConsistencyEngine(
+        records_from_payload([{'id': 'm1', 'text': '我喜欢咖啡'}]),
+        [DialogSnapshotSource({'messages': [
+            {'role': 'user', 'content': '假设我讨厌咖啡'},
+            {'role': 'user', 'content': '角色扮演：我讨厌咖啡'},
+            {'role': 'user', 'content': '我不喜欢喝茶'},
+        ]})],
+    ).run()
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_hypothesis_text_is_skipped_in_self_source():
+    report = make_engine([
+        {'id': 'm1', 'text': '假设我讨厌咖啡'},
+        {'id': 'm2', 'text': '我喜欢咖啡'},
+    ]).run()
+    assert report['summary']['candidate_pairs'] == 0
+
+
+def test_trailing_condition_does_not_erase_a_real_fact():
+    assert not is_hypothesis_text('我对花生过敏，如果我在外面吃饭请提醒我')
+
+
+def test_temporal_hypothesis_is_skipped():
+    report = ConsistencyEngine(
+        records_from_payload([{'id': 'm1', 'text': '我喜欢咖啡'}]),
+        [TemporalSource({'semantics': [
+            {'id': 's1', 'content': '假设我讨厌咖啡', 'kind': 'preference',
+             'status': 'active'},
+        ]})],
+    ).run()
     assert report['summary']['candidate_pairs'] == 0
 
 
@@ -237,8 +314,8 @@ def test_event_and_unknown_kinds_are_skipped():
 
 def test_duplicate_main_ids_are_rejected():
     records = records_from_payload([
-        {'id': 'dup', 'text': '钥匙在蓝抽屉'},
-        {'id': 'dup', 'text': '钥匙在黑抽屉'},
+        {'id': 'dup', 'text': '钥匙放在蓝抽屉'},
+        {'id': 'dup', 'text': '钥匙放在黑抽屉'},
     ])
     try:
         ConsistencyEngine(records)
@@ -251,7 +328,7 @@ def test_duplicate_main_ids_are_rejected():
 def test_malformed_mapping_fields_do_not_crash():
     record = Record.from_mapping({
         'id': 42,
-        'text': '钥匙在蓝抽屉',
+        'text': '钥匙放在蓝抽屉',
         'supersedes': 7,
         'tags': 9,
         'ts': float('inf'),
@@ -265,8 +342,8 @@ def test_malformed_mapping_fields_do_not_crash():
 
 def test_missing_ids_are_stable_and_aligned():
     report = make_engine([
-        {'text': '钥匙在蓝抽屉', 'ts': 1},
-        {'text': '钥匙在黑抽屉', 'ts': 2},
+        {'text': '钥匙放在蓝抽屉', 'ts': 1},
+        {'text': '钥匙放在黑抽屉', 'ts': 2},
     ]).run()
     assert [record['id'] for record in report['records']] == ['main:0', 'main:1']
     assert report['summary']['candidate_pairs'] == 1
@@ -278,7 +355,7 @@ def test_markdown_escapes_untrusted_record_content():
          'value': '蓝抽屉',
          'text': '<script>alert(1)</script>\n## injected [x](javascript:alert(1))',
          'ts': 1},
-        {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2},
+        {'id': 'm2', 'text': '钥匙放在黑抽屉', 'ts': 2},
     ]).run()
     markdown = render_markdown(report)
     assert '<script>' not in markdown
@@ -288,10 +365,10 @@ def test_markdown_escapes_untrusted_record_content():
 
 def test_markdown_keeps_decision_with_user():
     report = make_engine([
-        {'id': 'm1', 'text': '钥匙在蓝抽屉', 'ts': 1},
-        {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2},
+        {'id': 'm1', 'text': '钥匙放在蓝抽屉', 'ts': 1},
+        {'id': 'm2', 'text': '钥匙放在黑抽屉', 'ts': 2},
     ]).run()
     markdown = render_markdown(report)
     assert '只给候选' in markdown
     assert '裁决选项' in markdown
-    assert '钥匙在蓝抽屉' in markdown
+    assert '钥匙放在蓝抽屉' in markdown

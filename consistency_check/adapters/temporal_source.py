@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from ..extract import enrich_record, record_from_text
+from ..extract import enrich_record, is_hypothesis_text, record_from_text
 from ..models import AlignKey, Record
 
 
@@ -44,8 +44,11 @@ def _parse(payload: Any) -> list[Record]:
             continue
         if str(item.get('status') or 'active').lower() != 'active':
             continue
+        if str(item.get('kind') or '').lower() == 'hypothesis':
+            continue
         text = str(item.get('content') or item.get('summary') or item.get('quote') or '').strip()
-        if not text:
+        if not text or is_hypothesis_text(text):
+            # 假设区/角色扮演不是事实证据；宁可少报，不拿玩笑去对登记层。
             continue
         record = record_from_text({**item, 'text': text},
                                   source='temporal', prefix='temporal', index=index)

@@ -45,7 +45,7 @@ consistency-check check --main examples/main.json --format markdown
 
 输出是一份候选报告：每条都带两边原话、对齐键、为什么疑似冲突、要向用户问什么。示例输出 3 对：
 
-- 层内自比：`钥匙在蓝抽屉` vs `钥匙在黑抽屉`
+- 层内自比：`钥匙放在蓝抽屉` vs `钥匙放在黑抽屉`
 - 对话快照：`我住在苏州` vs `我住在南京`
 - temporal 导出：`我喜欢猫` vs `我不喜欢猫`
 
@@ -76,7 +76,7 @@ python -m consistency_check check --main examples/main.json --out report.json
 [
   {
     "id": "mem_key_blue",
-    "text": "钥匙在蓝抽屉",
+    "text": "钥匙放在蓝抽屉",
     "ts": 1761700000
   },
   {
@@ -105,7 +105,7 @@ python -m consistency_check check --main examples/main.json --out report.json
 | `conflict_status` | 否 | `none` / `suspected` / `resolved` / `conflicting`；`resolved` / `conflicting` 不重复报 |
 | `cross_refs` | 否 | 已有参照引用；报告会合并，不覆盖 |
 
-`text` 没有结构化字段时，只抽取高置信度句式（住址、姓名、偏好、决定、位置、属性），抽不出就不参与比较。
+`text` 没有结构化字段时，只抽取高置信度句式（住址、姓名、偏好、决定、位置、属性），抽不出就不参与比较。位置只认“放在 / 搁在 / 藏在 / 塞进 / 收在”这类明确放置动词，不拿裸“在”抓半句；句首“假设 / 假如 / 如果 / 角色扮演 / 玩笑”按假设处理，不参与比对。
 
 ## 参照源
 
@@ -131,8 +131,8 @@ python -m consistency_check check --main examples/main.json --out report.json
       "reason": "同一对齐键「钥匙 / location」出现不同值",
       "question": "这是位置发生了更正，还是两个不同地点？",
       "evidence": {
-        "main": {"text": "钥匙在蓝抽屉", "value": "蓝抽屉"},
-        "ref": {"text": "钥匙在黑抽屉", "value": "黑抽屉"}
+        "main": {"text": "钥匙放在蓝抽屉", "value": "蓝抽屉"},
+        "ref": {"text": "钥匙放在黑抽屉", "value": "黑抽屉"}
       },
       "decision": "pending_user"
     }

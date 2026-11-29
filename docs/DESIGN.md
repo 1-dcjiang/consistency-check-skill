@@ -47,6 +47,8 @@
 3. 已被 `supersedes` 明确接续的：不报。
 4. 事件流（event / hypothesis）不报：两次旅行、两次报错不是矛盾。
 
+文本级假设/角色扮演也按 `hypothesis` 处理：句首“假设 / 假如 / 如果 / 角色扮演 / 玩笑”或明确的 `roleplay` 标记不进入事实比对。位置抽取只认“放在 / 搁在 / 藏在 / 塞进 / 收在”这类明确放置动词，不用裸“在”抓整段子句，避免“我在家学习”和“我在家写论文”被误报成地点冲突。
+
 值形状差异太大（日期 vs 地点、长句 vs 短词）时不报，避免把不同对象当成同一对象。
 
 ## 参照源
@@ -105,5 +107,5 @@ fetch_related(aligning_keys) -> list[Record]
 - “主源 + 0..N 参照源、统一 `fetch_related`、只读、对齐→判矛盾→摆证据”：已实现。
 - “层内自比必做、对话快照可选、temporal 只替换原话层”：已实现。
 - “统一 `cross_refs` / `conflict_status`”：已输出建议字段。
-- “6 条测试用例”：见 `tests/test_engine.py`，覆盖层内冲突、无冲突、supersedes、偏好极性、对话快照、无快照、temporal、快照不落盘、源故障隔离。
+- “31 项测试用例”：见 `tests/test_engine.py`，覆盖层内冲突、无冲突、supersedes、偏好极性、偏好对象区分、假设/角色扮演隔离、地点规则、对话快照、无快照、temporal、快照不落盘、源故障隔离。
 - “引擎不动、只加适配器”：`ReferenceSource` 协议 + 注册式 `sources` 列表。
