@@ -1,21 +1,26 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "consistency-check-skill"
-version = "0.1.0"
+version = "0.1.1"
 description = "源无关的记忆一致性检测 Skill：登记层主源 + 只读参照源，只给候选，不替用户裁决。"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "1-dcjiang"}]
 keywords = ["memory", "consistency", "skill", "agent", "temporal-memory"]
 classifiers = [
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
   "Operating System :: OS Independent",
 ]
+
+[project.urls]
+Homepage = "https://github.com/1-dcjiang/consistency-check-skill"
+Repository = "https://github.com/1-dcjiang/consistency-check-skill"
+Changelog = "https://github.com/1-dcjiang/consistency-check-skill/blob/main/CHANGELOG.md"
 
 [project.scripts]
 consistency-check = "consistency_check.cli:main"

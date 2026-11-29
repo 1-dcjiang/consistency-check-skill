@@ -1,7 +1,7 @@
-"""N.E.K.O temporal_memory 导出适配器。
+"""temporal_memory 导出适配器（可选，不依赖宿主或插件）。
 
 只读 temporal_memory 的 export JSON（或同形结构的 dict），把语义条目
-映射成通用记录。不导入插件、不导入 SDK，也不调用插件的面板动作。
+映射成通用记录。不导入插件、不导入 SDK，也不调用任何面板动作。
 """
 
 from __future__ import annotations

@@ -95,9 +95,9 @@ fetch_related(aligning_keys) -> list[Record]
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| P0 | 引擎 + `self` 层内自比 + CLI + 报告 | 本仓库 v0.1.0 |
-| P1 | `temporal` 适配器（读 export，不依赖插件） | 本仓库 v0.1.0 |
-| P2 | `dialog` 快照适配器 | 本仓库 v0.1.0 |
+| P0 | 引擎 + `self` 层内自比 + CLI + 报告 | 本仓库 v0.1.x |
+| P1 | `temporal` 适配器（读 export，不依赖插件） | 本仓库 v0.1.x |
+| P2 | `dialog` 快照适配器 | 本仓库 v0.1.x |
 | 后续 | 更多源适配器（文件、工单、日历等） | 只加适配器，不改引擎 |
 
 ## 与开发计划 A1888 的对应

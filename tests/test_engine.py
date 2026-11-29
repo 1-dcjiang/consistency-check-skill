@@ -60,6 +60,20 @@ def test_preference_polarity_only():
     assert report['candidates'][0]['ref_id'] == 'm2'
 
 
+def test_dialog_message_without_role_is_ignored():
+    report = ConsistencyEngine(
+        records_from_payload([{'id': 'm1', 'text': '我住在南京'}]),
+        [DialogSnapshotSource({'messages': [
+            {'content': '我住在北京'},
+            {'role': 'assistant', 'content': '我住在杭州'},
+            {'role': 'user', 'content': '我住在苏州'},
+        ]})],
+    ).run()
+    assert report['summary']['candidate_pairs'] == 1
+    assert report['candidates'][0]['ref_id'] == 'dialog:2'
+    assert report['candidates'][0]['evidence']['ref']['text'] == '我住在苏州'
+
+
 def test_dialog_snapshot_conflict_is_read_only():
     main = records_from_payload([{'id': 'm1', 'text': '我住在苏州'}])
     report = ConsistencyEngine(

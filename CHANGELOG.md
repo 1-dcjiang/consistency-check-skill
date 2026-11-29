@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- 打包元数据改用 SPDX `license = "MIT"`，移除已弃用的 license classifier；构建不再产生 setuptools 警告。
+- 对话快照要求明确标注 `role=user/用户`；角色缺失的消息不再被猜成用户发言。
+- 14 项测试。
+
 ## 0.1.0
 
 首个通用 Skill 版本。
