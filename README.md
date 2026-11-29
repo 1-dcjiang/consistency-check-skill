@@ -23,12 +23,21 @@
 
 ## 快速开始
 
+从仓库根目录直接运行（无需安装）：
+
 ```bash
 python -m consistency_check check \
   --main examples/main.json \
   --dialog examples/dialog.json \
   --temporal examples/temporal_export.json \
   --format markdown
+```
+
+或安装成命令：
+
+```bash
+pip install -e .
+consistency-check check --main examples/main.json --format markdown
 ```
 
 输出是一份候选报告：每条都带两边原话、对齐键、为什么疑似冲突、要向用户问什么。示例输出 3 对：

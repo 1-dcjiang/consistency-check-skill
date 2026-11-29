@@ -10,4 +10,4 @@
 - `temporal` temporal_memory 导出适配器（可选，只取 active）。
 - CLI：`python -m consistency_check check`，JSON / Markdown 报告。
 - 报告输出建议字段 `conflict_status` / `cross_refs`；引擎不写回。
-- 10 项测试覆盖层内冲突、无冲突、supersedes、偏好极性、对话快照、无快照、temporal、快照不落盘、源故障隔离、报告裁决口径。
+- 13 项测试覆盖层内冲突、无冲突、supersedes、偏好极性、对话快照、无快照、temporal、快照不落盘、源故障隔离、事件/未知 kind 跳过、已有 cross_refs 保留、报告裁决口径。
