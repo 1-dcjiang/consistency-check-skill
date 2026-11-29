@@ -18,14 +18,22 @@ from .extract import enrich_record
 from .models import Record
 
 ENGINE_NAME = 'consistency-check'
-ENGINE_VERSION = '0.1.1'
+ENGINE_VERSION = '0.1.2'
 
 
 class ConsistencyEngine:
     def __init__(self, records: Iterable[Record], sources: Iterable[ReferenceSource] = (),
                  *, include_self: bool = True) -> None:
-        self.records = [enrich_record(replace(record, source='main'))
-                        for record in records]
+        normalized: list[Record] = []
+        seen_ids: set[str] = set()
+        for index, record in enumerate(records):
+            rid = str(record.id or f'main:{index}')
+            if rid in seen_ids:
+                # 重复 id 会让自比把两条不同记录当成同一条，必须拒绝而不是静默漏报。
+                raise ValueError(f'主源记录 id 重复：{rid}')
+            seen_ids.add(rid)
+            normalized.append(enrich_record(replace(record, source='main', id=rid)))
+        self.records = normalized
         self.sources = list(sources)
         if include_self and not any(source.name == 'self' for source in self.sources):
             self.sources.insert(0, SelfSource(self.records))

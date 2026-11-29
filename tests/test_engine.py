@@ -7,7 +7,7 @@ from consistency_check.adapters.dialog_source import DialogSnapshotSource
 from consistency_check.adapters.temporal_source import TemporalSource
 from consistency_check.cli import main as cli_main
 from consistency_check.engine import ConsistencyEngine
-from consistency_check.models import records_from_payload
+from consistency_check.models import Record, records_from_payload
 from consistency_check.render import render_markdown
 
 
@@ -117,6 +117,16 @@ def test_temporal_adapter_maps_export_semantics():
     assert report['candidates'][0]['ref_id'] == 's1'
 
 
+def test_temporal_malformed_sections_do_not_crash():
+    source = TemporalSource({'semantics': 42, 'anchors': 'not-a-list'})
+    assert source.fetch_related([]) == []
+    report = ConsistencyEngine(
+        records_from_payload([{'id': 'm1', 'text': '我喜欢猫'}]),
+        [source],
+    ).run()
+    assert report['summary']['source_errors'] == 0
+
+
 def test_broken_source_does_not_break_engine():
     class BadSource:
         name = 'bad'
@@ -158,6 +168,35 @@ def test_cli_writes_only_explicit_report(tmp_path: Path):
     assert report['summary']['candidate_pairs'] == 1
 
 
+def test_cli_rejects_oversized_input(tmp_path: Path, capsys):
+    main_path = tmp_path / 'main.json'
+    main_path.write_text(json.dumps([{'id': 'm1', 'text': '我住在苏州'}]),
+                         encoding='utf-8')
+    code = cli_main(['check', '--main', str(main_path), '--max-input-bytes', '5'])
+    assert code == 2
+    assert '超过大小上限' in capsys.readouterr().err
+
+
+def test_cli_refuses_to_overwrite_input(tmp_path: Path, capsys):
+    main_path = tmp_path / 'main.json'
+    original = json.dumps([{'id': 'm1', 'text': '我住在苏州'}], ensure_ascii=False)
+    main_path.write_text(original, encoding='utf-8')
+    code = cli_main(['check', '--main', str(main_path), '--out', str(main_path)])
+    assert code == 2
+    assert main_path.read_text(encoding='utf-8') == original
+    assert '不能覆盖输入文件' in capsys.readouterr().err
+
+
+def test_cli_reports_write_failure(tmp_path: Path, capsys):
+    main_path = tmp_path / 'main.json'
+    main_path.write_text(json.dumps([{'id': 'm1', 'text': '我住在苏州'}]),
+                         encoding='utf-8')
+    code = cli_main(['check', '--main', str(main_path),
+                     '--out', str(tmp_path / 'missing' / 'report.json')])
+    assert code == 2
+    assert '报告写入失败' in capsys.readouterr().err
+
+
 def test_existing_cross_refs_and_resolved_status_are_preserved():
     report = make_engine([
         {'id': 'm1', 'text': '钥匙在蓝抽屉', 'cross_refs': [
@@ -194,6 +233,57 @@ def test_event_and_unknown_kinds_are_skipped():
          'value': 'B', 'kind': 'custom_kind'},
     ]).run()
     assert report['summary']['candidate_pairs'] == 0
+
+
+def test_duplicate_main_ids_are_rejected():
+    records = records_from_payload([
+        {'id': 'dup', 'text': '钥匙在蓝抽屉'},
+        {'id': 'dup', 'text': '钥匙在黑抽屉'},
+    ])
+    try:
+        ConsistencyEngine(records)
+    except ValueError as exc:
+        assert 'id 重复' in str(exc)
+    else:
+        raise AssertionError('duplicate ids must be rejected')
+
+
+def test_malformed_mapping_fields_do_not_crash():
+    record = Record.from_mapping({
+        'id': 42,
+        'text': '钥匙在蓝抽屉',
+        'supersedes': 7,
+        'tags': 9,
+        'ts': float('inf'),
+        'cross_refs': 'not-a-list',
+    })
+    assert record.id == '42'
+    assert record.supersedes == ()
+    assert record.tags == ()
+    assert record.ts == 0
+
+
+def test_missing_ids_are_stable_and_aligned():
+    report = make_engine([
+        {'text': '钥匙在蓝抽屉', 'ts': 1},
+        {'text': '钥匙在黑抽屉', 'ts': 2},
+    ]).run()
+    assert [record['id'] for record in report['records']] == ['main:0', 'main:1']
+    assert report['summary']['candidate_pairs'] == 1
+
+
+def test_markdown_escapes_untrusted_record_content():
+    report = make_engine([
+        {'id': 'm1', 'subject': '钥匙', 'predicate': 'location',
+         'value': '蓝抽屉',
+         'text': '<script>alert(1)</script>\n## injected [x](javascript:alert(1))',
+         'ts': 1},
+        {'id': 'm2', 'text': '钥匙在黑抽屉', 'ts': 2},
+    ]).run()
+    markdown = render_markdown(report)
+    assert '<script>' not in markdown
+    assert '&lt;script&gt;' in markdown
+    assert not any(line.startswith('## injected') for line in markdown.splitlines())
 
 
 def test_markdown_keeps_decision_with_user():

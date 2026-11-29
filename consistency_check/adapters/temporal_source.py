@@ -24,12 +24,18 @@ class TemporalSource:
         return [record for record in self._records if record.key in keys]
 
 
+def _as_items(value: Any) -> list[Any]:
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return []
+
+
 def _parse(payload: Any) -> list[Record]:
     if isinstance(payload, list):
         items = payload
     elif isinstance(payload, Mapping):
         # temporal_memory export: semantics 是偏好/事实/决定，anchors 是事件。
-        items = list(payload.get('semantics') or []) + list(payload.get('anchors') or [])
+        items = [*_as_items(payload.get('semantics')), *_as_items(payload.get('anchors'))]
     else:
         items = []
     out: list[Record] = []

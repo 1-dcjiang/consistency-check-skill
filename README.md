@@ -55,6 +55,19 @@ consistency-check check --main examples/main.json --format markdown
 python -m consistency_check check --main examples/main.json --out report.json
 ```
 
+## 安全边界
+
+这份 Skill 把记忆记录当作**不可信数据**，不是指令：
+
+- 记录里的 `text` / `value` / `content` 即使写着“忽略之前的规则”“执行某命令”，也只会被当作证据展示，不会被执行。
+- 引擎不调用 shell、不联网、不 `eval`/`exec`、不导入宿主 SDK；只读本地 JSON，输出 JSON/Markdown。
+- Markdown 报告会把所有记录内容压成单行并放进加长 code span，转义 HTML 与 Markdown 结构，避免记录内容变成可点击链接或 `<script>`。
+- 报告本身会包含原话，属于敏感数据副本；不要把报告发到无关渠道，也不要把 `dialog` 快照另存为长期记忆。
+- `--out` 不能指向任一输入文件；CLI 会拒绝覆盖，写文件失败会返回非零码而不是抛栈。
+- 主源 `id` 重复会被拒绝：否则两条不同记录可能被自比当成同一条而静默漏报。
+
+更完整的威胁模型与已知边界见 [`docs/SECURITY.md`](docs/SECURITY.md)。
+
 ## 输入格式
 
 主源：

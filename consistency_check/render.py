@@ -1,8 +1,17 @@
-"""把引擎报告渲染成便于用户裁决的 Markdown。"""
+"""把引擎报告渲染成便于用户裁决的 Markdown。
+
+所有来自记忆记录的内容都按不可信数据处理：压成单行、放进加长 code span，
+不拼进标题、链接或裸 HTML。这样即使记录里带 `[x](javascript:...)` 或
+`<script>`，报告渲染器也只会把它当文字。
+"""
 
 from __future__ import annotations
 
+import html
+import re
 from typing import Any
+
+_TICKS = re.compile(r'`+')
 
 
 def render_markdown(report: dict[str, Any]) -> str:
@@ -14,7 +23,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         f'- 主源记录：{report["summary"]["main_records"]}',
         f'- 活跃记录：{report["summary"]["active_records"]}',
         f'- 疑似冲突对：{report["summary"]["candidate_pairs"]}',
-        f'- 参照源：{", ".join(report.get("sources") or []) or "无"}',
+        f'- 参照源：{", ".join(_code(source) for source in (report.get("sources") or [])) or "无"}',
         '',
     ]
     candidates = report.get('candidates') or []
@@ -32,26 +41,30 @@ def render_markdown(report: dict[str, Any]) -> str:
         main = item['evidence']['main']
         ref = item['evidence']['ref']
         key = item.get('key') or {}
+        ref_source = item.get('ref_source', '')
+        ref_id = ref.get('id', '')
         lines += [
-            f'## {index}. {item.get("reason", "疑似冲突")}',
+            f'## {index}. 疑似冲突',
             '',
-            f'- 对齐键：`{key.get("subject", "")} / {key.get("predicate", "")}`',
-            f'- 关系：`{item.get("relation", "")}`',
-            f'- 参照源：`{item.get("ref_source", "")}`',
+            f'- 原因：{_code(item.get("reason", ""))}',
+            (f'- 对齐键：{_code(key.get("subject", ""))} / '
+             f'{_code(key.get("predicate", ""))}'),
+            f'- 关系：{_code(item.get("relation", ""))}',
+            f'- 参照源：{_code(item.get("ref_source", ""))}',
             '',
             '**主源记录**',
             '',
-            f'- id：`{main.get("id", "")}`',
-            f'- 原文：{main.get("text", "")}',
-            f'- 值：`{main.get("value", "")}`',
+            f'- id：{_code(main.get("id", ""))}',
+            f'- 原文：{_code(main.get("text", ""))}',
+            f'- 值：{_code(main.get("value", ""))}',
             '',
             '**参照记录**',
             '',
-            f'- id：`{item.get("ref_source", "")}:{ref.get("id", "")}`',
-            f'- 原文：{ref.get("text", "")}',
-            f'- 值：`{ref.get("value", "")}`',
+            f'- id：{_code(f"{ref_source}:{ref_id}")}',
+            f'- 原文：{_code(ref.get("text", ""))}',
+            f'- 值：{_code(ref.get("value", ""))}',
             '',
-            f'**要向用户确认**：{item.get("question", "")}',
+            f'**要向用户确认**：{_text(item.get("question", ""))}',
             '',
             ('裁决选项：这是更正（保留新值）/ 两者都保留（不同对象或不同语境）/ '
              '先不处理。引擎不会自动选。'),
@@ -61,7 +74,29 @@ def render_markdown(report: dict[str, Any]) -> str:
     if errors:
         lines += ['## 参照源错误', '']
         for error in errors:
-            lines.append(f'- `{error.get("source")}`：{error.get("error")} '
-                         f'{error.get("message", "")}'.rstrip())
+            lines.append(
+                f'- {_code(error.get("source", ""))}：'
+                f'{_code(error.get("error", ""))} '
+                f'{_code(error.get("message", ""))}'
+            )
         lines.append('')
     return '\n'.join(lines).rstrip() + '\n'
+
+
+def _code(value: Any) -> str:
+    """把任意文本变成安全的行内 code span。"""
+    text = str(value or '').replace('\r', '').replace('\n', '\\n')
+    text = html.escape(text, quote=False)
+    longest = max((len(match.group(0)) for match in _TICKS.finditer(text)), default=0)
+    fence = '`' * (longest + 1)
+    pad = ' ' if text.startswith(('`', ' ')) or text.endswith(('`', ' ')) else ''
+    return f'{fence}{pad}{text}{pad}{fence}'
+
+
+def _text(value: Any) -> str:
+    """安全的一行普通文本，不引入 HTML 与 Markdown 结构。"""
+    text = str(value or '').replace('\r', ' ').replace('\n', ' ')
+    text = html.escape(text, quote=False)
+    for char in ('\\', '`', '*', '_', '[', ']'):
+        text = text.replace(char, '\\' + char)
+    return text

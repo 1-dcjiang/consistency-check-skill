@@ -17,6 +17,8 @@ from .engine import ENGINE_VERSION, ConsistencyEngine
 from .models import records_from_payload
 from .render import render_markdown
 
+DEFAULT_MAX_INPUT_BYTES = 64 * 1024 * 1024
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
@@ -32,19 +34,27 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument('--out', help='输出路径；省略则打印到 stdout')
     check.add_argument('--format', choices=('json', 'markdown'), default='json')
     check.add_argument('--no-self', action='store_true', help='关闭层内自比（不推荐）')
+    check.add_argument(
+        '--max-input-bytes', type=int, default=DEFAULT_MAX_INPUT_BYTES,
+        help=f'单个输入 JSON 大小上限，默认 {DEFAULT_MAX_INPUT_BYTES} 字节；0 表示不限',
+    )
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        payload = _load_json(Path(args.main))
+        if args.max_input_bytes < 0:
+            raise ValueError('--max-input-bytes 不能为负数')
+        payload = _load_json(Path(args.main), args.max_input_bytes)
         records = records_from_payload(payload, source='main')
         sources = []
         if args.dialog:
-            sources.append(DialogSnapshotSource(_load_json(Path(args.dialog))))
+            sources.append(DialogSnapshotSource(
+                _load_json(Path(args.dialog), args.max_input_bytes)))
         if args.temporal:
-            sources.append(TemporalSource(_load_json(Path(args.temporal))))
+            sources.append(TemporalSource(
+                _load_json(Path(args.temporal), args.max_input_bytes)))
         report = ConsistencyEngine(
             records, sources, include_self=not args.no_self,
         ).run()
@@ -55,7 +65,20 @@ def main(argv: list[str] | None = None) -> int:
     output = render_markdown(report) if args.format == 'markdown' else \
         json.dumps(report, ensure_ascii=False, indent=2)
     if args.out:
-        Path(args.out).write_text(output, encoding='utf-8')
+        out_path = Path(args.out)
+        inputs = [Path(args.main)]
+        if args.dialog:
+            inputs.append(Path(args.dialog))
+        if args.temporal:
+            inputs.append(Path(args.temporal))
+        if _same_path(out_path, inputs):
+            print('consistency-check: --out 不能覆盖输入文件', file=sys.stderr)
+            return 2
+        try:
+            out_path.write_text(output, encoding='utf-8')
+        except OSError as exc:
+            print(f'consistency-check: 报告写入失败：{exc}', file=sys.stderr)
+            return 2
         print(f'已写入 {args.out}；候选 {report["summary"]["candidate_pairs"]} 对',
               file=sys.stderr)
     else:
@@ -63,7 +86,16 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def _load_json(path: Path) -> Any:
+def _same_path(out_path: Path, inputs: list[Path]) -> bool:
+    out_resolved = out_path.resolve()
+    return any(path.resolve() == out_resolved for path in inputs)
+
+
+def _load_json(path: Path, max_bytes: int) -> Any:
+    if max_bytes:
+        size = path.stat().st_size
+        if size > max_bytes:
+            raise ValueError(f'{path} 超过大小上限 {max_bytes} 字节')
     text = path.read_text(encoding='utf-8-sig')
     return json.loads(text)
 

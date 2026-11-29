@@ -72,12 +72,8 @@ class Record:
 
     @classmethod
     def from_mapping(cls, data: Mapping[str, Any], *, source: str = 'main') -> Record:
-        supersedes = data.get('supersedes') or data.get('superseded_by_ids') or ()
-        if isinstance(supersedes, str):
-            supersedes = (supersedes,)
-        tags = data.get('tags') or ()
-        if isinstance(tags, str):
-            tags = tuple(part.strip() for part in tags.split(',') if part.strip())
+        supersedes = _as_string_tuple(data.get('supersedes') or data.get('superseded_by_ids'))
+        tags = _as_string_tuple(data.get('tags'))
         return cls(
             id=str(data.get('id') or data.get('memory_id') or ''),
             text=str(data.get('text') or data.get('quote') or data.get('content')
@@ -91,9 +87,9 @@ class Record:
             source=str(data.get('source') or source),
             ts=_as_int(data.get('ts') or data.get('created_at') or data.get('timestamp')),
             conflict_status=str(data.get('conflict_status') or '').lower(),
-            supersedes=tuple(str(item) for item in supersedes if str(item)),
+            supersedes=supersedes,
             cross_refs=_as_cross_refs(data.get('cross_refs')),
-            tags=tuple(str(item) for item in tags),
+            tags=tags,
             raw=dict(data),
         )
 
@@ -131,6 +127,14 @@ class Record:
         }
 
 
+def _as_string_tuple(value: Any) -> tuple[str, ...]:
+    if isinstance(value, str):
+        return tuple(part.strip() for part in value.split(',') if part.strip())
+    if isinstance(value, (list, tuple, set)):
+        return tuple(str(item).strip() for item in value if str(item).strip())
+    return ()
+
+
 def _as_cross_refs(value: Any) -> tuple[dict[str, str], ...]:
     if not isinstance(value, (list, tuple)):
         return ()
@@ -148,7 +152,7 @@ def _as_cross_refs(value: Any) -> tuple[dict[str, str], ...]:
 def _as_int(value: Any) -> int:
     try:
         return int(float(value))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return 0
 
 
@@ -162,5 +166,12 @@ def records_from_payload(payload: Any, *, source: str = 'main') -> list[Record]:
         items = payload
     else:
         items = []
-    return [Record.from_mapping(item, source=source)
-            for item in items if isinstance(item, Mapping)]
+    records: list[Record] = []
+    for index, item in enumerate(items):
+        if not isinstance(item, Mapping):
+            continue
+        record = Record.from_mapping(item, source=source)
+        if not record.id:
+            record.id = f'{source}:{index}'
+        records.append(record)
+    return records
