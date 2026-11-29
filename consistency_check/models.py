@@ -66,6 +66,7 @@ class Record:
     ts: int = 0
     conflict_status: str = ''
     supersedes: tuple[str, ...] = field(default_factory=tuple)
+    cross_refs: tuple[dict[str, str], ...] = field(default_factory=tuple)
     tags: tuple[str, ...] = field(default_factory=tuple)
     raw: dict[str, Any] = field(default_factory=dict, repr=False)
 
@@ -91,6 +92,7 @@ class Record:
             ts=_as_int(data.get('ts') or data.get('created_at') or data.get('timestamp')),
             conflict_status=str(data.get('conflict_status') or '').lower(),
             supersedes=tuple(str(item) for item in supersedes if str(item)),
+            cross_refs=_as_cross_refs(data.get('cross_refs')),
             tags=tuple(str(item) for item in tags),
             raw=dict(data),
         )
@@ -124,8 +126,23 @@ class Record:
             'status': self.status,
             'ts': self.ts,
             'conflict_status': self.conflict_status,
+            'cross_refs': [dict(ref) for ref in self.cross_refs],
             'tags': list(self.tags),
         }
+
+
+def _as_cross_refs(value: Any) -> tuple[dict[str, str], ...]:
+    if not isinstance(value, (list, tuple)):
+        return ()
+    out: list[dict[str, str]] = []
+    for item in value:
+        if not isinstance(item, Mapping):
+            continue
+        source = str(item.get('source') or '').strip()
+        ref_id = str(item.get('id') or '').strip()
+        if source and ref_id:
+            out.append({'source': source, 'id': ref_id})
+    return tuple(out)
 
 
 def _as_int(value: Any) -> int:

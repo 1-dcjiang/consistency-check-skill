@@ -144,6 +144,21 @@ def test_cli_writes_only_explicit_report(tmp_path: Path):
     assert report['summary']['candidate_pairs'] == 1
 
 
+def test_existing_cross_refs_and_resolved_status_are_preserved():
+    report = make_engine([
+        {'id': 'm1', 'text': '钥匙在蓝抽屉', 'cross_refs': [
+            {'source': 'dialog', 'id': 'turn_9'},
+        ]},
+        {'id': 'm2', 'text': '钥匙在黑抽屉',
+         'conflict_status': 'resolved', 'supersedes': ['m1']},
+    ]).run()
+    record = next(item for item in report['records'] if item['id'] == 'm1')
+    assert {'source': 'dialog', 'id': 'turn_9'} in record['cross_refs']
+    resolved = next(item for item in report['records'] if item['id'] == 'm2')
+    assert resolved['conflict_status'] == 'resolved'
+    assert report['summary']['candidate_pairs'] == 0
+
+
 def test_bare_preference_text_is_inferred():
     report = make_engine([
         {'id': 'p1', 'text': '喜欢猫'},

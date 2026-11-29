@@ -66,7 +66,7 @@ class ConsistencyEngine:
     def _report(self, candidates: list[ConflictCandidate],
                 source_errors: list[dict[str, str]]) -> dict[str, Any]:
         cross_refs: dict[str, list[dict[str, str]]] = {
-            record.id: list(record.raw.get('cross_refs') or []) for record in self.records
+            record.id: [dict(ref) for ref in record.cross_refs] for record in self.records
         }
         statuses: dict[str, str] = {
             record.id: record.conflict_status or 'none' for record in self.records
