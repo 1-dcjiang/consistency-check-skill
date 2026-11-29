@@ -1,0 +1,21 @@
+{
+  "exported_at": 1761714400,
+  "schema": 4,
+  "semantics": [
+    {
+      "id": "sem_cat_negative",
+      "content": "我不喜欢猫",
+      "kind": "preference",
+      "status": "active",
+      "quote": "我不喜欢猫"
+    },
+    {
+      "id": "sem_cat_positive_archived",
+      "content": "我喜欢猫",
+      "kind": "preference",
+      "status": "archived",
+      "quote": "我喜欢猫"
+    }
+  ],
+  "anchors": []
+}

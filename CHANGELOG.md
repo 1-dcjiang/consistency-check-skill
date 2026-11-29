@@ -1,0 +1,13 @@
+# Changelog
+
+## 0.1.0
+
+首个通用 Skill 版本。
+
+- 源无关引擎：主源 + 0..N 只读参照源，对齐 → 判矛盾 → 摆证据。
+- `self` 层内自比（必做，零依赖）。
+- `dialog` 对话快照（可选，只读、内存解析、用完即弃）。
+- `temporal` temporal_memory 导出适配器（可选，只取 active）。
+- CLI：`python -m consistency_check check`，JSON / Markdown 报告。
+- 报告输出建议字段 `conflict_status` / `cross_refs`；引擎不写回。
+- 10 项测试覆盖层内冲突、无冲突、supersedes、偏好极性、对话快照、无快照、temporal、快照不落盘、源故障隔离、报告裁决口径。

@@ -1,0 +1,14 @@
+{
+  "messages": [
+    {
+      "id": "turn_1",
+      "role": "user",
+      "content": "我住在南京"
+    },
+    {
+      "id": "turn_2",
+      "role": "assistant",
+      "content": "你住在南京，我记住了。"
+    }
+  ]
+}
